@@ -144,7 +144,11 @@ export function AdminPage() {
           await loadDashboard();
         }
       } catch (err) {
-        console.error(err);
+        setAuthError(
+          err instanceof Error
+            ? err.message
+            : 'Admin backend is not connected. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Vercel Environment Variables.'
+        );
       } finally {
         setAuthLoading(false);
       }

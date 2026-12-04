@@ -47,9 +47,18 @@ async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
     headers.Authorization = `Bearer ${memoryAdminToken}`;
   }
   const res = await fetch(url, { ...options, headers });
-  const data = await res.json().catch(() => ({}));
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error(
+      'Backend API is not connected. Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your deployment environment variables.'
+    );
+  }
+  const data = await res.json().catch(() => null);
   if (!res.ok) {
-    throw new Error((data as { error?: string }).error || `Request failed (${res.status})`);
+    throw new Error((data as { error?: string } | null)?.error || `Request failed (${res.status})`);
+  }
+  if (!data || typeof data !== 'object') {
+    throw new Error('Invalid JSON response from server.');
   }
   return data as T;
 }
@@ -127,7 +136,27 @@ export async function fetchPublicBundle(): Promise<PublicSiteBundle> {
     };
   }
 
-  return apiFetch<PublicSiteBundle>('/api/public/bootstrap');
+  try {
+    const data = await apiFetch<Partial<PublicSiteBundle>>('/api/public/bootstrap');
+    return {
+      ...defaultSchoolBundle,
+      ...data,
+      settings: data.settings || defaultSchoolBundle.settings,
+      homepageSections: data.homepageSections || defaultSchoolBundle.homepageSections,
+      programmes: data.programmes || defaultSchoolBundle.programmes,
+      activities: data.activities || defaultSchoolBundle.activities,
+      facilities: data.facilities || defaultSchoolBundle.facilities,
+      dailySchedule: data.dailySchedule || defaultSchoolBundle.dailySchedule,
+      galleryCategories: data.galleryCategories || defaultSchoolBundle.galleryCategories,
+      galleryMedia: data.galleryMedia || defaultSchoolBundle.galleryMedia,
+      announcements: data.announcements || defaultSchoolBundle.announcements,
+      testimonials: data.testimonials || defaultSchoolBundle.testimonials,
+      feeStructures: data.feeStructures || defaultSchoolBundle.feeStructures,
+      faqs: data.faqs || defaultSchoolBundle.faqs,
+    };
+  } catch {
+    return defaultSchoolBundle;
+  }
 }
 
 // Public Enquiry Submissions
